@@ -16,7 +16,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useHabits } from "@/contexts/HabitContext";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
-import { supabase } from "@/lib/supabase";
+import { supabase, saveUserProfile, getUserProfile, UserProfile as SupabaseUserProfile } from "@/lib/supabase";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, "Profile">;
 
@@ -80,13 +80,30 @@ export default function ProfileScreen() {
 
   const loadProfile = async () => {
     try {
-      const stored = await AsyncStorage.getItem(PROFILE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        setProfile({ ...defaultProfile, ...parsed });
+      const supabaseProfile = await getUserProfile(USER_ID);
+      
+      if (supabaseProfile) {
+        const converted: Profile = {
+          displayName: supabaseProfile.display_name || "",
+          avatar: (supabaseProfile.avatar_type as AvatarType) || "plant",
+          notificationsEnabled: supabaseProfile.notifications_enabled || false,
+          profileImageUrl: supabaseProfile.profile_image_url,
+        };
+        setProfile(converted);
+        await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(converted));
+      } else {
+        const stored = await AsyncStorage.getItem(PROFILE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          setProfile({ ...defaultProfile, ...parsed });
+        }
       }
     } catch (error) {
       console.error("Failed to load profile:", error);
+      const stored = await AsyncStorage.getItem(PROFILE_KEY);
+      if (stored) {
+        setProfile({ ...defaultProfile, ...JSON.parse(stored) });
+      }
     } finally {
       setIsHydrated(true);
     }
@@ -95,6 +112,15 @@ export default function ProfileScreen() {
   const saveProfile = async () => {
     try {
       await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+      
+      const supabaseProfile: SupabaseUserProfile = {
+        user_id: USER_ID,
+        display_name: profile.displayName,
+        avatar_type: profile.avatar,
+        notifications_enabled: profile.notificationsEnabled,
+        profile_image_url: profile.profileImageUrl,
+      };
+      await saveUserProfile(supabaseProfile);
     } catch (error) {
       console.error("Failed to save profile:", error);
     }

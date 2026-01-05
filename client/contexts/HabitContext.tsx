@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo, useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { saveHabits as saveHabitsToSupabase, getHabits as getHabitsFromSupabase, deleteHabitFromSupabase, HabitRecord } from "@/lib/supabase";
 
 export type HabitCategory = "health" | "productivity" | "mindfulness" | "fitness" | "learning" | "social" | "other";
 
@@ -73,10 +74,34 @@ interface HabitContextType {
 const HabitContext = createContext<HabitContextType | undefined>(undefined);
 
 const STORAGE_KEY = "@daily_habits_v2";
+const USER_ID = "default_user";
 
 const getDateString = (date: Date = new Date()): string => {
   return date.toISOString().split("T")[0];
 };
+
+const habitToSupabaseRecord = (habit: Habit): HabitRecord => ({
+  user_id: USER_ID,
+  habit_id: habit.id,
+  name: habit.name,
+  category: habit.category,
+  notes: habit.notes,
+  completion_history: habit.completionHistory,
+  current_streak: habit.currentStreak,
+  best_streak: habit.bestStreak,
+  created_at: habit.createdAt,
+});
+
+const supabaseRecordToHabit = (record: HabitRecord): Habit => ({
+  id: record.habit_id,
+  name: record.name,
+  category: record.category as HabitCategory,
+  notes: record.notes || "",
+  createdAt: record.created_at || getDateString(),
+  completionHistory: record.completion_history || [],
+  currentStreak: record.current_streak || 0,
+  bestStreak: record.best_streak || 0,
+});
 
 const dedupeHistory = (history: CompletionRecord[]): CompletionRecord[] => {
   const seen = new Map<string, CompletionRecord>();
@@ -200,66 +225,87 @@ const getWeeklyProgress = (habits: Habit[]): number[] => {
 export function HabitProvider({ children }: { children: ReactNode }) {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const isSaving = useRef(false);
 
   useEffect(() => {
     loadHabits();
   }, []);
 
   useEffect(() => {
-    if (!isLoading) {
+    if (!isLoading && habits.length > 0) {
       saveHabits();
     }
   }, [habits, isLoading]);
 
   const loadHabits = async () => {
     try {
-      const stored = await AsyncStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const migrated = parsed.map((h: any) => ({
-          ...h,
-          category: h.category || "other",
-          notes: h.notes || "",
-          createdAt: h.createdAt || getDateString(),
-          completionHistory: h.completionHistory || [],
-          currentStreak: h.currentStreak || 0,
-          bestStreak: h.bestStreak || 0,
-        }));
-        setHabits(migrated);
+      const supabaseHabits = await getHabitsFromSupabase(USER_ID);
+      
+      if (supabaseHabits.length > 0) {
+        const converted = supabaseHabits.map(supabaseRecordToHabit);
+        setHabits(converted);
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(converted));
       } else {
-        const oldStored = await AsyncStorage.getItem("@daily_habits");
-        if (oldStored) {
-          const oldHabits = JSON.parse(oldStored);
-          const migrated = oldHabits.map((h: any) => ({
-            id: h.id,
-            name: h.name,
-            category: "other" as HabitCategory,
-            notes: "",
-            createdAt: getDateString(),
-            completionHistory: h.completed
-              ? [{ date: getDateString(), completed: true }]
-              : [],
-            currentStreak: h.completed ? 1 : 0,
-            bestStreak: h.completed ? 1 : 0,
+        const stored = await AsyncStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          const migrated = parsed.map((h: any) => ({
+            ...h,
+            category: h.category || "other",
+            notes: h.notes || "",
+            createdAt: h.createdAt || getDateString(),
+            completionHistory: h.completionHistory || [],
+            currentStreak: h.currentStreak || 0,
+            bestStreak: h.bestStreak || 0,
           }));
           setHabits(migrated);
         } else {
-          setHabits(createDefaultHabits());
+          const oldStored = await AsyncStorage.getItem("@daily_habits");
+          if (oldStored) {
+            const oldHabits = JSON.parse(oldStored);
+            const migrated = oldHabits.map((h: any) => ({
+              id: h.id,
+              name: h.name,
+              category: "other" as HabitCategory,
+              notes: "",
+              createdAt: getDateString(),
+              completionHistory: h.completed
+                ? [{ date: getDateString(), completed: true }]
+                : [],
+              currentStreak: h.completed ? 1 : 0,
+              bestStreak: h.completed ? 1 : 0,
+            }));
+            setHabits(migrated);
+          } else {
+            setHabits(createDefaultHabits());
+          }
         }
       }
     } catch (error) {
       console.error("Failed to load habits:", error);
-      setHabits(createDefaultHabits());
+      const stored = await AsyncStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        setHabits(JSON.parse(stored));
+      } else {
+        setHabits(createDefaultHabits());
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
   const saveHabits = async () => {
+    if (isSaving.current) return;
+    isSaving.current = true;
+    
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+      const records = habits.map(habitToSupabaseRecord);
+      await saveHabitsToSupabase(USER_ID, records);
     } catch (error) {
       console.error("Failed to save habits:", error);
+    } finally {
+      isSaving.current = false;
     }
   };
 
@@ -316,8 +362,9 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     );
   };
 
-  const deleteHabit = (id: string) => {
+  const deleteHabit = async (id: string) => {
     setHabits((prev) => prev.filter((habit) => habit.id !== id));
+    await deleteHabitFromSupabase(id);
   };
 
   const updateHabit = (id: string, updates: Partial<Pick<Habit, "name" | "category" | "notes">>) => {
