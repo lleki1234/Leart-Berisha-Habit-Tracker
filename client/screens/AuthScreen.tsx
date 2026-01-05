@@ -22,10 +22,12 @@ export default function AuthScreen() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async () => {
     setError(null);
+    setSuccessMessage(null);
     
     if (!email.trim() || !password.trim()) {
       setError("Please enter both email and password");
@@ -49,6 +51,11 @@ export default function AuthScreen() {
         const result = await signUp(email.trim(), password);
         if (result.error) {
           setError(result.error);
+        } else {
+          setSuccessMessage("Account created! Check your email to confirm your account, then sign in.");
+          setMode("signin");
+          setPassword("");
+          setConfirmPassword("");
         }
       } else {
         const result = await signIn(email.trim(), password);
@@ -64,6 +71,7 @@ export default function AuthScreen() {
   const toggleMode = () => {
     setMode(mode === "signin" ? "signup" : "signin");
     setError(null);
+    setSuccessMessage(null);
     setConfirmPassword("");
   };
 
@@ -144,9 +152,16 @@ export default function AuthScreen() {
           )}
 
           {error && (
-            <View style={[styles.errorContainer, { backgroundColor: theme.errorLight }]}>
+            <View style={[styles.messageContainer, { backgroundColor: theme.errorLight }]}>
               <Feather name="alert-circle" size={16} color={theme.error} />
-              <ThemedText style={[styles.errorText, { color: theme.error }]}>{error}</ThemedText>
+              <ThemedText style={[styles.messageText, { color: theme.error }]}>{error}</ThemedText>
+            </View>
+          )}
+
+          {successMessage && (
+            <View style={[styles.messageContainer, { backgroundColor: theme.successLight }]}>
+              <Feather name="check-circle" size={16} color={theme.success} />
+              <ThemedText style={[styles.messageText, { color: theme.success }]}>{successMessage}</ThemedText>
             </View>
           )}
 
@@ -238,7 +253,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     height: "100%",
   },
-  errorContainer: {
+  messageContainer: {
     flexDirection: "row",
     alignItems: "center",
     padding: Spacing.md,
@@ -246,7 +261,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
     gap: Spacing.sm,
   },
-  errorText: {
+  messageText: {
     fontSize: 14,
     flex: 1,
   },
