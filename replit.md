@@ -2,7 +2,17 @@
 
 ## Overview
 
-Daily Habits is a single-user, locally-stored mobile habit tracking application built with React Native and Expo. The app allows users to create, manage, and track daily habits with a simple, clean interface. It's designed as a personal utility app with no authentication required - all data persists locally on the device.
+Daily Habits is a single-user, locally-stored mobile habit tracking application built with React Native and Expo. The app allows users to create, manage, and track daily habits with advanced features including streak tracking, analytics dashboard, habit categories with color coding, and completion history. It's designed as a personal utility app with no authentication required - all data persists locally on the device.
+
+## Recent Changes (January 2026)
+
+- Extended habit data model with categories, completion history, streaks, and notes
+- Added analytics dashboard with stats cards showing completion rate and longest streak
+- Added weekly progress chart with animated bars
+- Created HabitDetail screen for viewing statistics and editing habits
+- Implemented 7 habit categories with unique colors and icons
+- Enhanced UI with collapsible completed section and visual polish
+- Upgraded ProfileScreen with achievements display and avatar selection
 
 ## User Preferences
 
@@ -19,13 +29,16 @@ Preferred communication style: Simple, everyday language.
 - **Theming**: Custom theme system with light/dark mode support via `useColorScheme`
 
 ### Screen Structure
-1. **HomeScreen** - Main habits list with FlatList, floating action button for adding habits
-2. **AddHabitScreen** - Modal for creating new habits with suggested presets
-3. **ProfileScreen** - Modal for user settings including avatar selection and display name
+1. **HomeScreen** - Main dashboard with stats cards, weekly progress chart, habits list with FlatList, collapsible completed section, and floating action button
+2. **AddHabitScreen** - Modal for creating new habits with category selection and suggested presets
+3. **HabitDetailScreen** - Modal for viewing habit statistics (days completed, streaks) and editing habit properties
+4. **ProfileScreen** - Modal for user settings including achievements display, avatar selection, and notification toggle
 
 ### Component Architecture
 - Reusable themed components (`ThemedText`, `ThemedView`, `Card`)
-- Custom `HabitCard` component with toggle and delete functionality
+- Custom `HabitCard` component with category color coding, streak display, toggle and delete functionality
+- `StatsCard` for displaying analytics metrics (completion rate, streaks)
+- `WeeklyChart` with animated progress bars for 7-day visualization
 - `FloatingActionButton` for primary action
 - `KeyboardAwareScrollViewCompat` for cross-platform keyboard handling
 - `ErrorBoundary` with custom fallback for error handling
