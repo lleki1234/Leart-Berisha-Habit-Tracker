@@ -1,7 +1,7 @@
 import React from "react";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { Pressable } from "react-native";
+import { createNativeStackNavigator, NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
-import { HeaderButton } from "@react-navigation/elements";
 
 import HomeScreen from "@/screens/HomeScreen";
 import AddHabitScreen from "@/screens/AddHabitScreen";
@@ -20,9 +20,21 @@ export type RootStackParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+function ProfileButton({ navigation }: { navigation: NativeStackNavigationProp<RootStackParamList, "Home"> }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable
+      onPress={() => navigation.navigate("Profile")}
+      accessibilityLabel="Settings"
+      style={{ padding: 8 }}
+    >
+      <Feather name="settings" size={22} color={theme.text} />
+    </Pressable>
+  );
+}
+
 export default function RootStackNavigator() {
   const screenOptions = useScreenOptions();
-  const { theme } = useTheme();
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
@@ -31,14 +43,7 @@ export default function RootStackNavigator() {
         component={HomeScreen}
         options={({ navigation }) => ({
           headerTitle: () => <HeaderTitle title="Daily Habits" />,
-          headerRight: () => (
-            <HeaderButton
-              onPress={() => navigation.navigate("Profile")}
-              accessibilityLabel="Settings"
-            >
-              <Feather name="settings" size={22} color={theme.text} />
-            </HeaderButton>
-          ),
+          headerRight: () => <ProfileButton navigation={navigation} />,
         })}
       />
       <Stack.Screen
