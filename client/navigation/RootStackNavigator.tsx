@@ -5,6 +5,7 @@ import { HeaderButton } from "@react-navigation/elements";
 
 import HomeScreen from "@/screens/HomeScreen";
 import AddHabitScreen from "@/screens/AddHabitScreen";
+import HabitDetailScreen from "@/screens/HabitDetailScreen";
 import ProfileScreen from "@/screens/ProfileScreen";
 import { HeaderTitle } from "@/components/HeaderTitle";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
@@ -13,6 +14,7 @@ import { useTheme } from "@/hooks/useTheme";
 export type RootStackParamList = {
   Home: undefined;
   AddHabit: undefined;
+  HabitDetail: { habitId: string };
   Profile: undefined;
 };
 
@@ -45,6 +47,14 @@ export default function RootStackNavigator() {
         options={{
           presentation: "modal",
           headerTitle: "New Habit",
+        }}
+      />
+      <Stack.Screen
+        name="HabitDetail"
+        component={HabitDetailScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "Habit Details",
         }}
       />
       <Stack.Screen

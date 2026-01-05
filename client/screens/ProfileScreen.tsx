@@ -10,14 +10,15 @@ import { Feather } from "@expo/vector-icons";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { useHabits } from "@/contexts/HabitContext";
+import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, "Profile">;
 
 const PROFILE_KEY = "@user_profile";
 
-type AvatarType = "mountain" | "plant" | "sun";
+type AvatarType = "mountain" | "plant" | "sun" | "star" | "heart";
 
 interface Profile {
   displayName: string;
@@ -31,16 +32,19 @@ const defaultProfile: Profile = {
   notificationsEnabled: false,
 };
 
-const avatarIcons: Record<AvatarType, { name: string; label: string }> = {
-  mountain: { name: "triangle", label: "Mountain" },
-  plant: { name: "feather", label: "Growth" },
-  sun: { name: "sun", label: "Sunrise" },
-};
+const avatarOptions: { key: AvatarType; icon: string; color: string }[] = [
+  { key: "mountain", icon: "triangle", color: "#4A90E2" },
+  { key: "plant", icon: "feather", color: "#4CAF50" },
+  { key: "sun", icon: "sun", color: "#FF9800" },
+  { key: "star", icon: "star", color: "#9C27B0" },
+  { key: "heart", icon: "heart", color: "#E91E63" },
+];
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
   const { theme } = useTheme();
+  const { stats, habits } = useHabits();
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [isHydrated, setIsHydrated] = useState(false);
 
@@ -91,94 +95,138 @@ export default function ProfileScreen() {
     setProfile((prev) => ({ ...prev, avatar }));
   };
 
+  const selectedAvatar = avatarOptions.find((a) => a.key === profile.avatar) || avatarOptions[1];
+
+  const totalCompletions = habits.reduce(
+    (sum, h) => sum + h.completionHistory.filter((r) => r.completed).length,
+    0
+  );
+
   return (
     <KeyboardAwareScrollViewCompat
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: Spacing.xl,
+          paddingTop: Spacing.lg,
           paddingBottom: insets.bottom + Spacing.xl,
         },
       ]}
     >
-      <ThemedText style={styles.sectionTitle}>Avatar</ThemedText>
-      <View style={styles.avatarContainer}>
-        {(Object.keys(avatarIcons) as AvatarType[]).map((avatarKey) => {
-          const isSelected = profile.avatar === avatarKey;
-          const iconInfo = avatarIcons[avatarKey];
-          return (
-            <Pressable
-              key={avatarKey}
-              onPress={() => handleAvatarSelect(avatarKey)}
-              style={({ pressed }) => [
-                styles.avatarOption,
-                {
-                  backgroundColor: isSelected
-                    ? theme.primary
-                    : theme.backgroundDefault,
-                  borderColor: isSelected ? theme.primary : theme.border,
-                  opacity: pressed ? 0.8 : 1,
-                },
-              ]}
-              accessibilityLabel={iconInfo.label}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: isSelected }}
-            >
-              <Feather
-                name={iconInfo.name as any}
-                size={32}
-                color={isSelected ? "#FFFFFF" : theme.text}
-              />
-            </Pressable>
-          );
-        })}
+      <View style={[styles.profileHeader, { backgroundColor: theme.backgroundDefault }, Shadows.small]}>
+        <View style={[styles.avatarLarge, { backgroundColor: selectedAvatar.color + "20" }]}>
+          <Feather name={selectedAvatar.icon as any} size={48} color={selectedAvatar.color} />
+        </View>
+        <TextInput
+          style={[styles.nameInput, { color: theme.text }]}
+          placeholder="Your Name"
+          placeholderTextColor={theme.textMuted}
+          value={profile.displayName}
+          onChangeText={(text) => setProfile((prev) => ({ ...prev, displayName: text }))}
+          textAlign="center"
+        />
+        <ThemedText style={[styles.memberSince, { color: theme.textSecondary }]}>
+          Tracking {stats.totalHabits} habit{stats.totalHabits !== 1 ? "s" : ""}
+        </ThemedText>
       </View>
 
-      <ThemedText style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>
-        Display Name
-      </ThemedText>
-      <TextInput
-        style={[
-          styles.input,
-          {
-            backgroundColor: theme.backgroundDefault,
-            color: theme.text,
-            borderColor: theme.border,
-          },
-        ]}
-        placeholder="Your name"
-        placeholderTextColor={theme.textSecondary}
-        value={profile.displayName}
-        onChangeText={(text) =>
-          setProfile((prev) => ({ ...prev, displayName: text }))
-        }
-      />
-
-      <ThemedText style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>
-        Preferences
-      </ThemedText>
-      <View
-        style={[
-          styles.settingRow,
-          {
-            backgroundColor: theme.backgroundDefault,
-            borderColor: theme.border,
-          },
-        ]}
-      >
-        <View style={styles.settingInfo}>
-          <Feather name="bell" size={20} color={theme.text} />
-          <ThemedText style={styles.settingText}>Daily Reminders</ThemedText>
+      <View style={[styles.statsCard, { backgroundColor: theme.backgroundDefault }, Shadows.small]}>
+        <ThemedText style={styles.sectionTitle}>Your Achievements</ThemedText>
+        <View style={styles.achievementsGrid}>
+          <View style={styles.achievementItem}>
+            <View style={[styles.achievementIcon, { backgroundColor: theme.successLight }]}>
+              <Feather name="check-circle" size={24} color={theme.success} />
+            </View>
+            <ThemedText style={styles.achievementValue}>{totalCompletions}</ThemedText>
+            <ThemedText style={[styles.achievementLabel, { color: theme.textSecondary }]}>
+              Total Done
+            </ThemedText>
+          </View>
+          <View style={styles.achievementItem}>
+            <View style={[styles.achievementIcon, { backgroundColor: theme.warningLight }]}>
+              <Feather name="zap" size={24} color={theme.warning} />
+            </View>
+            <ThemedText style={styles.achievementValue}>{stats.longestStreak}</ThemedText>
+            <ThemedText style={[styles.achievementLabel, { color: theme.textSecondary }]}>
+              Best Streak
+            </ThemedText>
+          </View>
+          <View style={styles.achievementItem}>
+            <View style={[styles.achievementIcon, { backgroundColor: theme.primaryLight }]}>
+              <Feather name="target" size={24} color={theme.primary} />
+            </View>
+            <ThemedText style={styles.achievementValue}>{stats.completionRate}%</ThemedText>
+            <ThemedText style={[styles.achievementLabel, { color: theme.textSecondary }]}>
+              Today
+            </ThemedText>
+          </View>
         </View>
-        <Switch
-          value={profile.notificationsEnabled}
-          onValueChange={(value) =>
-            setProfile((prev) => ({ ...prev, notificationsEnabled: value }))
-          }
-          trackColor={{ false: theme.border, true: theme.success }}
-          thumbColor="#FFFFFF"
-        />
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.backgroundDefault }, Shadows.small]}>
+        <ThemedText style={styles.sectionTitle}>Choose Your Avatar</ThemedText>
+        <View style={styles.avatarGrid}>
+          {avatarOptions.map((option) => {
+            const isSelected = profile.avatar === option.key;
+            return (
+              <Pressable
+                key={option.key}
+                onPress={() => handleAvatarSelect(option.key)}
+                style={({ pressed }) => [
+                  styles.avatarOption,
+                  {
+                    backgroundColor: isSelected ? option.color : theme.backgroundSecondary,
+                    borderColor: isSelected ? option.color : "transparent",
+                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                  },
+                ]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: isSelected }}
+              >
+                <Feather
+                  name={option.icon as any}
+                  size={28}
+                  color={isSelected ? "#FFFFFF" : option.color}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.backgroundDefault }, Shadows.small]}>
+        <ThemedText style={styles.sectionTitle}>Settings</ThemedText>
+
+        <View style={styles.settingRow}>
+          <View style={styles.settingInfo}>
+            <View style={[styles.settingIcon, { backgroundColor: theme.primaryLight }]}>
+              <Feather name="bell" size={18} color={theme.primary} />
+            </View>
+            <View>
+              <ThemedText style={styles.settingLabel}>Daily Reminders</ThemedText>
+              <ThemedText style={[styles.settingDescription, { color: theme.textSecondary }]}>
+                Get notified to complete habits
+              </ThemedText>
+            </View>
+          </View>
+          <Switch
+            value={profile.notificationsEnabled}
+            onValueChange={(value) =>
+              setProfile((prev) => ({ ...prev, notificationsEnabled: value }))
+            }
+            trackColor={{ false: theme.border, true: theme.success }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.backgroundDefault }, Shadows.small]}>
+        <View style={styles.infoRow}>
+          <Feather name="info" size={16} color={theme.textSecondary} />
+          <ThemedText style={[styles.infoText, { color: theme.textSecondary }]}>
+            Daily Habits v1.0
+          </ThemedText>
+        </View>
       </View>
     </KeyboardAwareScrollViewCompat>
   );
@@ -191,45 +239,112 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.lg,
   },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "500",
+  profileHeader: {
+    alignItems: "center",
+    padding: Spacing.xl,
+    borderRadius: BorderRadius.lg,
     marginBottom: Spacing.md,
   },
-  avatarContainer: {
+  avatarLarge: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.md,
+  },
+  nameInput: {
+    fontSize: 24,
+    fontWeight: "600",
+    marginBottom: Spacing.xs,
+    minWidth: 200,
+  },
+  memberSince: {
+    fontSize: 14,
+  },
+  statsCard: {
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    marginBottom: Spacing.md,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    marginBottom: Spacing.lg,
+  },
+  achievementsGrid: {
     flexDirection: "row",
-    gap: Spacing.lg,
+    justifyContent: "space-around",
+  },
+  achievementItem: {
+    alignItems: "center",
+  },
+  achievementIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.sm,
+  },
+  achievementValue: {
+    fontSize: 22,
+    fontWeight: "700",
+  },
+  achievementLabel: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  card: {
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    marginBottom: Spacing.md,
+  },
+  avatarGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   avatarOption: {
-    width: 72,
-    height: 72,
-    borderRadius: BorderRadius.lg,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
-  },
-  input: {
-    height: 52,
-    borderRadius: BorderRadius.sm,
-    paddingHorizontal: Spacing.lg,
-    fontSize: 17,
-    borderWidth: 1,
   },
   settingRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    height: 56,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
   },
   settingInfo: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
+    flex: 1,
   },
-  settingText: {
-    fontSize: 17,
+  settingIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  settingLabel: {
+    fontSize: 16,
+    fontWeight: "500",
+  },
+  settingDescription: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+  },
+  infoText: {
+    fontSize: 14,
   },
 });

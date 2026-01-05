@@ -1,29 +1,194 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+
+export type HabitCategory = "health" | "productivity" | "mindfulness" | "fitness" | "learning" | "social" | "other";
+
+export const CATEGORY_COLORS: Record<HabitCategory, string> = {
+  health: "#4CAF50",
+  productivity: "#2196F3",
+  mindfulness: "#9C27B0",
+  fitness: "#FF5722",
+  learning: "#FF9800",
+  social: "#E91E63",
+  other: "#607D8B",
+};
+
+export const CATEGORY_ICONS: Record<HabitCategory, string> = {
+  health: "heart",
+  productivity: "zap",
+  mindfulness: "sun",
+  fitness: "activity",
+  learning: "book",
+  social: "users",
+  other: "star",
+};
+
+export const CATEGORY_LABELS: Record<HabitCategory, string> = {
+  health: "Health",
+  productivity: "Productivity",
+  mindfulness: "Mindfulness",
+  fitness: "Fitness",
+  learning: "Learning",
+  social: "Social",
+  other: "Other",
+};
+
+export interface CompletionRecord {
+  date: string;
+  completed: boolean;
+}
 
 export interface Habit {
   id: string;
   name: string;
-  completed: boolean;
+  category: HabitCategory;
+  notes: string;
+  createdAt: string;
+  completionHistory: CompletionRecord[];
+  currentStreak: number;
+  bestStreak: number;
+}
+
+export interface HabitStats {
+  totalHabits: number;
+  completedToday: number;
+  completionRate: number;
+  totalCurrentStreak: number;
+  weeklyProgress: number[];
+  longestStreak: number;
 }
 
 interface HabitContextType {
   habits: Habit[];
-  addHabit: (name: string) => void;
+  addHabit: (name: string, category?: HabitCategory, notes?: string) => void;
   toggleHabit: (id: string) => void;
   deleteHabit: (id: string) => void;
+  updateHabit: (id: string, updates: Partial<Pick<Habit, "name" | "category" | "notes">>) => void;
+  getHabitById: (id: string) => Habit | undefined;
+  isCompletedToday: (habit: Habit) => boolean;
+  stats: HabitStats;
   isLoading: boolean;
 }
 
 const HabitContext = createContext<HabitContextType | undefined>(undefined);
 
-const STORAGE_KEY = "@daily_habits";
+const STORAGE_KEY = "@daily_habits_v2";
 
-const defaultHabits: Habit[] = [
-  { id: "1", name: "Drink Water", completed: false },
-  { id: "2", name: "Study", completed: false },
-  { id: "3", name: "Exercise", completed: false },
-];
+const getDateString = (date: Date = new Date()): string => {
+  return date.toISOString().split("T")[0];
+};
+
+const getDayOfWeek = (dateString: string): number => {
+  return new Date(dateString).getDay();
+};
+
+const createDefaultHabits = (): Habit[] => {
+  const today = getDateString();
+  return [
+    {
+      id: "1",
+      name: "Drink 8 glasses of water",
+      category: "health",
+      notes: "",
+      createdAt: today,
+      completionHistory: [],
+      currentStreak: 0,
+      bestStreak: 0,
+    },
+    {
+      id: "2",
+      name: "Study for 30 minutes",
+      category: "learning",
+      notes: "",
+      createdAt: today,
+      completionHistory: [],
+      currentStreak: 0,
+      bestStreak: 0,
+    },
+    {
+      id: "3",
+      name: "Exercise",
+      category: "fitness",
+      notes: "",
+      createdAt: today,
+      completionHistory: [],
+      currentStreak: 0,
+      bestStreak: 0,
+    },
+  ];
+};
+
+const calculateStreak = (history: CompletionRecord[]): { current: number; best: number } => {
+  if (history.length === 0) return { current: 0, best: 0 };
+
+  const sortedHistory = [...history]
+    .filter((r) => r.completed)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  if (sortedHistory.length === 0) return { current: 0, best: 0 };
+
+  let currentStreak = 0;
+  let bestStreak = 0;
+  let tempStreak = 0;
+  
+  const today = getDateString();
+  const yesterday = getDateString(new Date(Date.now() - 86400000));
+  
+  if (sortedHistory[0].date === today || sortedHistory[0].date === yesterday) {
+    currentStreak = 1;
+    for (let i = 1; i < sortedHistory.length; i++) {
+      const currentDate = new Date(sortedHistory[i - 1].date);
+      const prevDate = new Date(sortedHistory[i].date);
+      const diffDays = Math.floor((currentDate.getTime() - prevDate.getTime()) / 86400000);
+      if (diffDays === 1) {
+        currentStreak++;
+      } else {
+        break;
+      }
+    }
+  }
+
+  for (let i = 0; i < sortedHistory.length; i++) {
+    if (i === 0) {
+      tempStreak = 1;
+    } else {
+      const currentDate = new Date(sortedHistory[i - 1].date);
+      const prevDate = new Date(sortedHistory[i].date);
+      const diffDays = Math.floor((currentDate.getTime() - prevDate.getTime()) / 86400000);
+      if (diffDays === 1) {
+        tempStreak++;
+      } else {
+        bestStreak = Math.max(bestStreak, tempStreak);
+        tempStreak = 1;
+      }
+    }
+  }
+  bestStreak = Math.max(bestStreak, tempStreak, currentStreak);
+
+  return { current: currentStreak, best: bestStreak };
+};
+
+const getWeeklyProgress = (habits: Habit[]): number[] => {
+  const result = [0, 0, 0, 0, 0, 0, 0];
+  const today = new Date();
+  
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date(today);
+    date.setDate(date.getDate() - i);
+    const dateString = getDateString(date);
+    const dayIndex = 6 - i;
+    
+    let completed = 0;
+    habits.forEach((habit) => {
+      const record = habit.completionHistory.find((r) => r.date === dateString);
+      if (record?.completed) completed++;
+    });
+    
+    result[dayIndex] = habits.length > 0 ? Math.round((completed / habits.length) * 100) : 0;
+  }
+  
+  return result;
+};
 
 export function HabitProvider({ children }: { children: ReactNode }) {
   const [habits, setHabits] = useState<Habit[]>([]);
@@ -43,13 +208,41 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
-        setHabits(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        const migrated = parsed.map((h: any) => ({
+          ...h,
+          category: h.category || "other",
+          notes: h.notes || "",
+          createdAt: h.createdAt || getDateString(),
+          completionHistory: h.completionHistory || [],
+          currentStreak: h.currentStreak || 0,
+          bestStreak: h.bestStreak || 0,
+        }));
+        setHabits(migrated);
       } else {
-        setHabits(defaultHabits);
+        const oldStored = await AsyncStorage.getItem("@daily_habits");
+        if (oldStored) {
+          const oldHabits = JSON.parse(oldStored);
+          const migrated = oldHabits.map((h: any) => ({
+            id: h.id,
+            name: h.name,
+            category: "other" as HabitCategory,
+            notes: "",
+            createdAt: getDateString(),
+            completionHistory: h.completed
+              ? [{ date: getDateString(), completed: true }]
+              : [],
+            currentStreak: h.completed ? 1 : 0,
+            bestStreak: h.completed ? 1 : 0,
+          }));
+          setHabits(migrated);
+        } else {
+          setHabits(createDefaultHabits());
+        }
       }
     } catch (error) {
       console.error("Failed to load habits:", error);
-      setHabits(defaultHabits);
+      setHabits(createDefaultHabits());
     } finally {
       setIsLoading(false);
     }
@@ -63,23 +256,55 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const addHabit = (name: string) => {
+  const isCompletedToday = (habit: Habit): boolean => {
+    const today = getDateString();
+    const record = habit.completionHistory.find((r) => r.date === today);
+    return record?.completed || false;
+  };
+
+  const addHabit = (name: string, category: HabitCategory = "other", notes: string = "") => {
     const trimmedName = name.trim();
     if (!trimmedName) return;
-    
+
     const newHabit: Habit = {
       id: Date.now().toString(),
       name: trimmedName,
-      completed: false,
+      category,
+      notes,
+      createdAt: getDateString(),
+      completionHistory: [],
+      currentStreak: 0,
+      bestStreak: 0,
     };
     setHabits((prev) => [...prev, newHabit]);
   };
 
   const toggleHabit = (id: string) => {
+    const today = getDateString();
     setHabits((prev) =>
-      prev.map((habit) =>
-        habit.id === id ? { ...habit, completed: !habit.completed } : habit
-      )
+      prev.map((habit) => {
+        if (habit.id !== id) return habit;
+
+        const existingIndex = habit.completionHistory.findIndex((r) => r.date === today);
+        let newHistory: CompletionRecord[];
+
+        if (existingIndex >= 0) {
+          newHistory = habit.completionHistory.map((r, i) =>
+            i === existingIndex ? { ...r, completed: !r.completed } : r
+          );
+        } else {
+          newHistory = [...habit.completionHistory, { date: today, completed: true }];
+        }
+
+        const streaks = calculateStreak(newHistory);
+
+        return {
+          ...habit,
+          completionHistory: newHistory,
+          currentStreak: streaks.current,
+          bestStreak: Math.max(habit.bestStreak, streaks.best),
+        };
+      })
     );
   };
 
@@ -87,9 +312,47 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     setHabits((prev) => prev.filter((habit) => habit.id !== id));
   };
 
+  const updateHabit = (id: string, updates: Partial<Pick<Habit, "name" | "category" | "notes">>) => {
+    setHabits((prev) =>
+      prev.map((habit) => (habit.id === id ? { ...habit, ...updates } : habit))
+    );
+  };
+
+  const getHabitById = (id: string): Habit | undefined => {
+    return habits.find((h) => h.id === id);
+  };
+
+  const stats = useMemo((): HabitStats => {
+    const completedToday = habits.filter((h) => isCompletedToday(h)).length;
+    const totalHabits = habits.length;
+    const completionRate = totalHabits > 0 ? Math.round((completedToday / totalHabits) * 100) : 0;
+    const totalCurrentStreak = habits.reduce((sum, h) => sum + h.currentStreak, 0);
+    const longestStreak = habits.reduce((max, h) => Math.max(max, h.bestStreak), 0);
+    const weeklyProgress = getWeeklyProgress(habits);
+
+    return {
+      totalHabits,
+      completedToday,
+      completionRate,
+      totalCurrentStreak,
+      weeklyProgress,
+      longestStreak,
+    };
+  }, [habits]);
+
   return (
     <HabitContext.Provider
-      value={{ habits, addHabit, toggleHabit, deleteHabit, isLoading }}
+      value={{
+        habits,
+        addHabit,
+        toggleHabit,
+        deleteHabit,
+        updateHabit,
+        getHabitById,
+        isCompletedToday,
+        stats,
+        isLoading,
+      }}
     >
       {children}
     </HabitContext.Provider>

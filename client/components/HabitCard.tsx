@@ -5,17 +5,19 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  withSequence,
   WithSpringConfig,
 } from "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius } from "@/constants/theme";
-import { Habit } from "@/contexts/HabitContext";
+import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
+import { Habit, CATEGORY_COLORS, CATEGORY_ICONS, useHabits } from "@/contexts/HabitContext";
 
 interface HabitCardProps {
   habit: Habit;
   onToggle: () => void;
+  onPress: () => void;
   onDelete: () => void;
 }
 
@@ -28,10 +30,15 @@ const springConfig: WithSpringConfig = {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export function HabitCard({ habit, onToggle, onDelete }: HabitCardProps) {
+export function HabitCard({ habit, onToggle, onPress, onDelete }: HabitCardProps) {
   const { theme } = useTheme();
+  const { isCompletedToday } = useHabits();
   const scale = useSharedValue(1);
   const checkScale = useSharedValue(1);
+
+  const completed = isCompletedToday(habit);
+  const categoryColor = CATEGORY_COLORS[habit.category];
+  const categoryIcon = CATEGORY_ICONS[habit.category];
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -49,73 +56,95 @@ export function HabitCard({ habit, onToggle, onDelete }: HabitCardProps) {
     scale.value = withSpring(1, springConfig);
   };
 
-  const handleCheckPressIn = () => {
-    checkScale.value = withSpring(0.9, springConfig);
-  };
-
-  const handleCheckPressOut = () => {
-    checkScale.value = withSpring(1, springConfig);
+  const handleCheckPress = () => {
+    checkScale.value = withSequence(
+      withSpring(0.8, springConfig),
+      withSpring(1.1, springConfig),
+      withSpring(1, springConfig)
+    );
+    onToggle();
   };
 
   return (
     <AnimatedPressable
-      onPress={onToggle}
+      onPress={onPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       style={[
         styles.card,
         {
           backgroundColor: theme.backgroundDefault,
-          borderColor: theme.border,
+          borderLeftColor: categoryColor,
         },
+        Shadows.small,
         animatedStyle,
       ]}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: habit.completed }}
-      accessibilityLabel={`${habit.name}, ${habit.completed ? "completed" : "not completed"}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${habit.name}, ${completed ? "completed" : "not completed"}`}
     >
       <AnimatedPressable
-        onPress={onToggle}
-        onPressIn={handleCheckPressIn}
-        onPressOut={handleCheckPressOut}
+        onPress={handleCheckPress}
         style={[
           styles.checkbox,
           {
-            backgroundColor: habit.completed ? theme.success : "transparent",
-            borderColor: habit.completed ? theme.success : theme.border,
+            backgroundColor: completed ? theme.success : "transparent",
+            borderColor: completed ? theme.success : theme.border,
           },
           checkAnimatedStyle,
         ]}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: completed }}
       >
-        {habit.completed ? (
-          <Feather name="check" size={16} color="#FFFFFF" />
+        {completed ? (
+          <Feather name="check" size={14} color="#FFFFFF" />
         ) : null}
       </AnimatedPressable>
 
-      <ThemedText
-        style={[
-          styles.habitName,
-          habit.completed && {
-            textDecorationLine: "line-through",
-            color: theme.textSecondary,
-          },
-        ]}
-      >
-        {habit.name}
-      </ThemedText>
+      <View style={styles.content}>
+        <View style={styles.titleRow}>
+          <ThemedText
+            style={[
+              styles.habitName,
+              completed && {
+                textDecorationLine: "line-through",
+                color: theme.textSecondary,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {habit.name}
+          </ThemedText>
+        </View>
+        <View style={styles.metaRow}>
+          <View style={[styles.categoryBadge, { backgroundColor: categoryColor + "20" }]}>
+            <Feather name={categoryIcon as any} size={10} color={categoryColor} />
+            <ThemedText style={[styles.categoryText, { color: categoryColor }]}>
+              {habit.category.charAt(0).toUpperCase() + habit.category.slice(1)}
+            </ThemedText>
+          </View>
+          {habit.currentStreak > 0 ? (
+            <View style={styles.streakBadge}>
+              <Feather name="zap" size={10} color={theme.warning} />
+              <ThemedText style={[styles.streakText, { color: theme.warning }]}>
+                {habit.currentStreak} day{habit.currentStreak !== 1 ? "s" : ""}
+              </ThemedText>
+            </View>
+          ) : null}
+        </View>
+      </View>
 
       <Pressable
         onPress={onDelete}
         style={({ pressed }) => [
           styles.deleteButton,
-          { opacity: pressed ? 0.5 : 0.6 },
+          { opacity: pressed ? 0.5 : 0.4 },
         ]}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         accessibilityLabel={`Delete ${habit.name}`}
         accessibilityRole="button"
       >
-        <Feather name="x" size={20} color={theme.textSecondary} />
+        <Feather name="trash-2" size={18} color={theme.textSecondary} />
       </Pressable>
     </AnimatedPressable>
   );
@@ -125,11 +154,12 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    height: 64,
-    borderRadius: BorderRadius.sm,
-    paddingHorizontal: Spacing.md,
-    borderWidth: 1,
-    marginBottom: Spacing.sm,
+    minHeight: 76,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    marginBottom: Spacing.md,
+    borderLeftWidth: 4,
   },
   checkbox: {
     width: 24,
@@ -140,11 +170,48 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: Spacing.md,
   },
-  habitName: {
+  content: {
     flex: 1,
-    fontSize: 17,
+    justifyContent: "center",
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.xs,
+  },
+  habitName: {
+    fontSize: 16,
+    fontWeight: "500",
+    flex: 1,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  categoryBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.full,
+  },
+  categoryText: {
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  streakBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  streakText: {
+    fontSize: 11,
+    fontWeight: "600",
   },
   deleteButton: {
     padding: Spacing.xs,
+    marginLeft: Spacing.sm,
   },
 });
