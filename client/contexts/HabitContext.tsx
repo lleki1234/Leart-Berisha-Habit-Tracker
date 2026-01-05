@@ -78,8 +78,12 @@ const getDateString = (date: Date = new Date()): string => {
   return date.toISOString().split("T")[0];
 };
 
-const getDayOfWeek = (dateString: string): number => {
-  return new Date(dateString).getDay();
+const dedupeHistory = (history: CompletionRecord[]): CompletionRecord[] => {
+  const seen = new Map<string, CompletionRecord>();
+  for (const record of history) {
+    seen.set(record.date, record);
+  }
+  return Array.from(seen.values());
 };
 
 const createDefaultHabits = (): Habit[] => {
@@ -121,26 +125,29 @@ const createDefaultHabits = (): Habit[] => {
 const calculateStreak = (history: CompletionRecord[]): { current: number; best: number } => {
   if (history.length === 0) return { current: 0, best: 0 };
 
-  const sortedHistory = [...history]
-    .filter((r) => r.completed)
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const completedDates = [...new Set(
+    history
+      .filter((r) => r.completed)
+      .map((r) => r.date)
+  )].sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
 
-  if (sortedHistory.length === 0) return { current: 0, best: 0 };
+  if (completedDates.length === 0) return { current: 0, best: 0 };
 
-  let currentStreak = 0;
-  let bestStreak = 0;
-  let tempStreak = 0;
-  
   const today = getDateString();
   const yesterday = getDateString(new Date(Date.now() - 86400000));
   
-  if (sortedHistory[0].date === today || sortedHistory[0].date === yesterday) {
+  let currentStreak = 0;
+  const mostRecent = completedDates[0];
+  
+  if (mostRecent === today || mostRecent === yesterday) {
     currentStreak = 1;
-    for (let i = 1; i < sortedHistory.length; i++) {
-      const currentDate = new Date(sortedHistory[i - 1].date);
-      const prevDate = new Date(sortedHistory[i].date);
-      const diffDays = Math.floor((currentDate.getTime() - prevDate.getTime()) / 86400000);
-      if (diffDays === 1) {
+    let expectedDate = new Date(mostRecent);
+    
+    for (let i = 1; i < completedDates.length; i++) {
+      expectedDate.setDate(expectedDate.getDate() - 1);
+      const expectedDateString = getDateString(expectedDate);
+      
+      if (completedDates[i] === expectedDateString) {
         currentStreak++;
       } else {
         break;
@@ -148,19 +155,19 @@ const calculateStreak = (history: CompletionRecord[]): { current: number; best: 
     }
   }
 
-  for (let i = 0; i < sortedHistory.length; i++) {
-    if (i === 0) {
-      tempStreak = 1;
+  let bestStreak = 0;
+  let tempStreak = 1;
+  
+  for (let i = 1; i < completedDates.length; i++) {
+    const currentDate = new Date(completedDates[i - 1]);
+    const prevDate = new Date(completedDates[i]);
+    const diffDays = Math.round((currentDate.getTime() - prevDate.getTime()) / 86400000);
+    
+    if (diffDays === 1) {
+      tempStreak++;
     } else {
-      const currentDate = new Date(sortedHistory[i - 1].date);
-      const prevDate = new Date(sortedHistory[i].date);
-      const diffDays = Math.floor((currentDate.getTime() - prevDate.getTime()) / 86400000);
-      if (diffDays === 1) {
-        tempStreak++;
-      } else {
-        bestStreak = Math.max(bestStreak, tempStreak);
-        tempStreak = 1;
-      }
+      bestStreak = Math.max(bestStreak, tempStreak);
+      tempStreak = 1;
     }
   }
   bestStreak = Math.max(bestStreak, tempStreak, currentStreak);
@@ -296,11 +303,12 @@ export function HabitProvider({ children }: { children: ReactNode }) {
           newHistory = [...habit.completionHistory, { date: today, completed: true }];
         }
 
-        const streaks = calculateStreak(newHistory);
+        const dedupedHistory = dedupeHistory(newHistory);
+        const streaks = calculateStreak(dedupedHistory);
 
         return {
           ...habit,
-          completionHistory: newHistory,
+          completionHistory: dedupedHistory,
           currentStreak: streaks.current,
           bestStreak: Math.max(habit.bestStreak, streaks.best),
         };

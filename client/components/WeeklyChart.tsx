@@ -41,8 +41,21 @@ function Bar({ value, color, bgColor }: { value: number; color: string; bgColor:
 
 export function WeeklyChart({ data }: WeeklyChartProps) {
   const { theme } = useTheme();
-  const today = new Date().getDay();
-  const adjustedToday = today === 0 ? 6 : today - 1;
+
+  const getDayLabels = (): string[] => {
+    const labels: string[] = [];
+    const today = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(date.getDate() - i);
+      const dayOfWeek = date.getDay();
+      const adjustedDay = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+      labels.push(DAYS[adjustedDay]);
+    }
+    return labels;
+  };
+
+  const dayLabels = getDayLabels();
 
   return (
     <View
@@ -77,7 +90,7 @@ export function WeeklyChart({ data }: WeeklyChartProps) {
                   },
                 ]}
               >
-                {DAYS[(adjustedToday - 6 + index + 7) % 7]}
+                {dayLabels[index]}
               </ThemedText>
             </View>
           );

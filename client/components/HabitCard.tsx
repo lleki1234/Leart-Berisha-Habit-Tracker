@@ -66,10 +66,7 @@ export function HabitCard({ habit, onToggle, onPress, onDelete }: HabitCardProps
   };
 
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
+    <Animated.View
       style={[
         styles.card,
         {
@@ -79,10 +76,8 @@ export function HabitCard({ habit, onToggle, onPress, onDelete }: HabitCardProps
         Shadows.small,
         animatedStyle,
       ]}
-      accessibilityRole="button"
-      accessibilityLabel={`${habit.name}, ${completed ? "completed" : "not completed"}`}
     >
-      <AnimatedPressable
+      <Pressable
         onPress={handleCheckPress}
         style={[
           styles.checkbox,
@@ -90,7 +85,6 @@ export function HabitCard({ habit, onToggle, onPress, onDelete }: HabitCardProps
             backgroundColor: completed ? theme.success : "transparent",
             borderColor: completed ? theme.success : theme.border,
           },
-          checkAnimatedStyle,
         ]}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         accessibilityRole="checkbox"
@@ -99,41 +93,47 @@ export function HabitCard({ habit, onToggle, onPress, onDelete }: HabitCardProps
         {completed ? (
           <Feather name="check" size={14} color="#FFFFFF" />
         ) : null}
-      </AnimatedPressable>
+      </Pressable>
 
-      <View style={styles.content}>
-        <View style={styles.titleRow}>
-          <ThemedText
-            style={[
-              styles.habitName,
-              completed && {
-                textDecorationLine: "line-through",
-                color: theme.textSecondary,
-              },
-            ]}
-            numberOfLines={1}
-          >
-            {habit.name}
-          </ThemedText>
-        </View>
-        <View style={styles.metaRow}>
-          <View style={[styles.categoryBadge, { backgroundColor: categoryColor + "20" }]}>
-            <Feather name={categoryIcon as any} size={10} color={categoryColor} />
-            <ThemedText style={[styles.categoryText, { color: categoryColor }]}>
-              {habit.category.charAt(0).toUpperCase() + habit.category.slice(1)}
+      <Pressable
+        onPress={onPress}
+        style={styles.contentPressable}
+        accessibilityRole="button"
+        accessibilityLabel={`View ${habit.name} details`}
+      >
+        <View style={styles.content}>
+          <View style={styles.titleRow}>
+            <ThemedText
+              style={[
+                styles.habitName,
+                completed && {
+                  textDecorationLine: "line-through",
+                  color: theme.textSecondary,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {habit.name}
             </ThemedText>
           </View>
-          {habit.currentStreak > 0 ? (
-            <View style={styles.streakBadge}>
-              <Feather name="zap" size={10} color={theme.warning} />
-              <ThemedText style={[styles.streakText, { color: theme.warning }]}>
-                {habit.currentStreak} day{habit.currentStreak !== 1 ? "s" : ""}
+          <View style={styles.metaRow}>
+            <View style={[styles.categoryBadge, { backgroundColor: categoryColor + "20" }]}>
+              <Feather name={categoryIcon as any} size={10} color={categoryColor} />
+              <ThemedText style={[styles.categoryText, { color: categoryColor }]}>
+                {habit.category.charAt(0).toUpperCase() + habit.category.slice(1)}
               </ThemedText>
             </View>
-          ) : null}
+            {habit.currentStreak > 0 ? (
+              <View style={styles.streakBadge}>
+                <Feather name="zap" size={10} color={theme.warning} />
+                <ThemedText style={[styles.streakText, { color: theme.warning }]}>
+                  {habit.currentStreak} day{habit.currentStreak !== 1 ? "s" : ""}
+                </ThemedText>
+              </View>
+            ) : null}
+          </View>
         </View>
-      </View>
-
+      </Pressable>
       <Pressable
         onPress={onDelete}
         style={({ pressed }) => [
@@ -146,7 +146,7 @@ export function HabitCard({ habit, onToggle, onPress, onDelete }: HabitCardProps
       >
         <Feather name="trash-2" size={18} color={theme.textSecondary} />
       </Pressable>
-    </AnimatedPressable>
+    </Animated.View>
   );
 }
 
@@ -169,6 +169,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginRight: Spacing.md,
+  },
+  contentPressable: {
+    flex: 1,
   },
   content: {
     flex: 1,
