@@ -1,32 +1,58 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import MainTabNavigator from "@/navigation/MainTabNavigator";
-import ModalScreen from "@/screens/ModalScreen";
+import { Feather } from "@expo/vector-icons";
+import { HeaderButton } from "@react-navigation/elements";
+
+import HomeScreen from "@/screens/HomeScreen";
+import AddHabitScreen from "@/screens/AddHabitScreen";
+import ProfileScreen from "@/screens/ProfileScreen";
+import { HeaderTitle } from "@/components/HeaderTitle";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
+import { useTheme } from "@/hooks/useTheme";
 
 export type RootStackParamList = {
-  Main: undefined;
-  Modal: undefined;
+  Home: undefined;
+  AddHabit: undefined;
+  Profile: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
   const screenOptions = useScreenOptions();
+  const { theme } = useTheme();
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen
-        name="Main"
-        component={MainTabNavigator}
-        options={{ headerShown: false }}
+        name="Home"
+        component={HomeScreen}
+        options={({ navigation }) => ({
+          headerTitle: () => <HeaderTitle title="Daily Habits" />,
+          headerRight: () => (
+            <HeaderButton
+              onPress={() => navigation.navigate("Profile")}
+              accessibilityLabel="Settings"
+            >
+              <Feather name="settings" size={22} color={theme.text} />
+            </HeaderButton>
+          ),
+        })}
       />
       <Stack.Screen
-        name="Modal"
-        component={ModalScreen}
+        name="AddHabit"
+        component={AddHabitScreen}
         options={{
           presentation: "modal",
-          headerTitle: "Modal",
+          headerTitle: "New Habit",
+        }}
+      />
+      <Stack.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "Profile",
         }}
       />
     </Stack.Navigator>
