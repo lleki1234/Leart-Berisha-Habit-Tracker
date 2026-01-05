@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo, useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { saveHabits as saveHabitsToSupabase, getHabits as getHabitsFromSupabase, deleteHabitFromSupabase, HabitRecord } from "@/lib/supabase";
+import { useAuth } from "@/contexts/AuthContext";
 
 export type HabitCategory = "health" | "productivity" | "mindfulness" | "fitness" | "learning" | "social" | "other";
 
@@ -74,14 +75,13 @@ interface HabitContextType {
 const HabitContext = createContext<HabitContextType | undefined>(undefined);
 
 const STORAGE_KEY = "@daily_habits_v2";
-const USER_ID = "default_user";
 
 const getDateString = (date: Date = new Date()): string => {
   return date.toISOString().split("T")[0];
 };
 
-const habitToSupabaseRecord = (habit: Habit): HabitRecord => ({
-  user_id: USER_ID,
+const habitToSupabaseRecord = (habit: Habit, userId: string): HabitRecord => ({
+  user_id: userId,
   habit_id: habit.id,
   name: habit.name,
   category: habit.category,
@@ -223,13 +223,15 @@ const getWeeklyProgress = (habits: Habit[]): number[] => {
 };
 
 export function HabitProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const userId = user?.id || "default_user";
   const [habits, setHabits] = useState<Habit[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const isSaving = useRef(false);
 
   useEffect(() => {
     loadHabits();
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (!isLoading && habits.length > 0) {
@@ -239,7 +241,7 @@ export function HabitProvider({ children }: { children: ReactNode }) {
 
   const loadHabits = async () => {
     try {
-      const supabaseHabits = await getHabitsFromSupabase(USER_ID);
+      const supabaseHabits = await getHabitsFromSupabase(userId);
       
       if (supabaseHabits.length > 0) {
         const converted = supabaseHabits.map(supabaseRecordToHabit);
@@ -300,8 +302,8 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
-      const records = habits.map(habitToSupabaseRecord);
-      await saveHabitsToSupabase(USER_ID, records);
+      const records = habits.map((h) => habitToSupabaseRecord(h, userId));
+      await saveHabitsToSupabase(userId, records);
     } catch (error) {
       console.error("Failed to save habits:", error);
     } finally {

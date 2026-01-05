@@ -17,11 +17,11 @@ import { useHabits } from "@/contexts/HabitContext";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { supabase, saveUserProfile, getUserProfile, UserProfile as SupabaseUserProfile } from "@/lib/supabase";
+import { useAuth } from "@/contexts/AuthContext";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, "Profile">;
 
 const PROFILE_KEY = "@user_profile";
-const USER_ID = "default_user";
 
 type AvatarType = "mountain" | "plant" | "sun" | "star" | "heart" | "custom";
 
@@ -52,6 +52,8 @@ export default function ProfileScreen() {
   const navigation = useNavigation<NavigationProp>();
   const { theme } = useTheme();
   const { stats, habits } = useHabits();
+  const { user, signOut } = useAuth();
+  const userId = user?.id || "default_user";
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -80,7 +82,7 @@ export default function ProfileScreen() {
 
   const loadProfile = async () => {
     try {
-      const supabaseProfile = await getUserProfile(USER_ID);
+      const supabaseProfile = await getUserProfile(userId);
       
       if (supabaseProfile) {
         const converted: Profile = {
@@ -114,7 +116,7 @@ export default function ProfileScreen() {
       await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
       
       const supabaseProfile: SupabaseUserProfile = {
-        user_id: USER_ID,
+        user_id: userId,
         display_name: profile.displayName,
         avatar_type: profile.avatar,
         notifications_enabled: profile.notificationsEnabled,
@@ -154,7 +156,7 @@ export default function ProfileScreen() {
   const uploadImage = async (base64Data: string, localUri: string) => {
     setIsUploading(true);
     try {
-      const fileName = `${USER_ID}_${Date.now()}.jpg`;
+      const fileName = `${userId}_${Date.now()}.jpg`;
       const filePath = `profile_images/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
@@ -339,6 +341,28 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+      <Pressable
+        style={({ pressed }) => [
+          styles.logoutButton,
+          { backgroundColor: theme.errorLight, opacity: pressed ? 0.8 : 1 },
+        ]}
+        onPress={() => {
+          Alert.alert(
+            "Sign Out",
+            "Are you sure you want to sign out?",
+            [
+              { text: "Cancel", style: "cancel" },
+              { text: "Sign Out", style: "destructive", onPress: signOut },
+            ]
+          );
+        }}
+      >
+        <Feather name="log-out" size={18} color={theme.error} />
+        <ThemedText style={[styles.logoutText, { color: theme.error }]}>
+          Sign Out
+        </ThemedText>
+      </Pressable>
+
       <View style={[styles.card, { backgroundColor: theme.backgroundDefault }, Shadows.small]}>
         <View style={styles.infoRow}>
           <Feather name="info" size={16} color={theme.textSecondary} />
@@ -346,6 +370,11 @@ export default function ProfileScreen() {
             Daily Habits v1.0
           </ThemedText>
         </View>
+        {user?.email && (
+          <ThemedText style={[styles.emailText, { color: theme.textMuted }]}>
+            Signed in as {user.email}
+          </ThemedText>
+        )}
       </View>
     </KeyboardAwareScrollViewCompat>
   );
@@ -496,5 +525,23 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: 14,
+  },
+  logoutButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    marginBottom: Spacing.md,
+    gap: Spacing.sm,
+  },
+  logoutText: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  emailText: {
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: Spacing.sm,
   },
 });
