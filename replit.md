@@ -13,6 +13,8 @@ Daily Habits is a single-user, locally-stored mobile habit tracking application 
 - Implemented 7 habit categories with unique colors and icons
 - Enhanced UI with collapsible completed section and visual polish
 - Upgraded ProfileScreen with achievements display and avatar selection
+- **Supabase Integration**: Added Supabase client for cloud storage of profile images
+- **GitHub Connection**: Connected to GitHub for code repository management
 
 ## User Preferences
 
