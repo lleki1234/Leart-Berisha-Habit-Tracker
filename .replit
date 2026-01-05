@@ -50,3 +50,9 @@ task = "shell.exec"
 args = "npm run expo:dev"
 waitForPort = 8081
 ensurePreviewReachable = "/status"
+
+[userenv]
+
+[userenv.shared]
+EXPO_PUBLIC_SUPABASE_URL = "https://diikoxuovgtlhgwofhkg.supabase.co"
+EXPO_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpaWtveHVvdmd0bGhnd29maGtnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc2MzYxMDMsImV4cCI6MjA4MzIxMjEwM30.QbCu4LaQj7PhiJPBCr5qk1EBDWMscJv5zUhcp176hjs"

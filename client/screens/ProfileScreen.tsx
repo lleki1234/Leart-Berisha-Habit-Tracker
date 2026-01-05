@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useLayoutEffect } from "react";
-import { View, StyleSheet, TextInput, Pressable, Switch } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, Switch, Platform, Alert, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HeaderButton } from "@react-navigation/elements";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import { Image } from "expo-image";
+import { decode } from "base64-arraybuffer";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
@@ -13,23 +16,27 @@ import { useTheme } from "@/hooks/useTheme";
 import { useHabits } from "@/contexts/HabitContext";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { supabase } from "@/lib/supabase";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, "Profile">;
 
 const PROFILE_KEY = "@user_profile";
+const USER_ID = "default_user";
 
-type AvatarType = "mountain" | "plant" | "sun" | "star" | "heart";
+type AvatarType = "mountain" | "plant" | "sun" | "star" | "heart" | "custom";
 
 interface Profile {
   displayName: string;
   avatar: AvatarType;
   notificationsEnabled: boolean;
+  profileImageUrl: string | null;
 }
 
 const defaultProfile: Profile = {
   displayName: "",
   avatar: "plant",
   notificationsEnabled: false,
+  profileImageUrl: null,
 };
 
 const avatarOptions: { key: AvatarType; icon: string; color: string }[] = [
@@ -47,6 +54,7 @@ export default function ProfileScreen() {
   const { stats, habits } = useHabits();
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -74,7 +82,8 @@ export default function ProfileScreen() {
     try {
       const stored = await AsyncStorage.getItem(PROFILE_KEY);
       if (stored) {
-        setProfile(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        setProfile({ ...defaultProfile, ...parsed });
       }
     } catch (error) {
       console.error("Failed to load profile:", error);
@@ -91,8 +100,73 @@ export default function ProfileScreen() {
     }
   };
 
+  const pickImage = async () => {
+    if (Platform.OS === "web") {
+      Alert.alert("Not Available", "Run in Expo Go to use this feature");
+      return;
+    }
+
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permissionResult.granted) {
+      Alert.alert("Permission Required", "Please allow access to your photos to set a profile picture.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0].base64) {
+      await uploadImage(result.assets[0].base64, result.assets[0].uri);
+    }
+  };
+
+  const uploadImage = async (base64Data: string, localUri: string) => {
+    setIsUploading(true);
+    try {
+      const fileName = `${USER_ID}_${Date.now()}.jpg`;
+      const filePath = `profile_images/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("profile-images")
+        .upload(filePath, decode(base64Data), {
+          contentType: "image/jpeg",
+          upsert: true,
+        });
+
+      if (uploadError) {
+        console.error("Upload error:", uploadError);
+        Alert.alert("Upload Failed", "Could not upload image. Please check your Supabase storage bucket is set up.");
+        return;
+      }
+
+      const { data: urlData } = supabase.storage
+        .from("profile-images")
+        .getPublicUrl(filePath);
+
+      if (urlData?.publicUrl) {
+        setProfile((prev) => ({
+          ...prev,
+          avatar: "custom",
+          profileImageUrl: urlData.publicUrl,
+        }));
+      }
+    } catch (error) {
+      console.error("Failed to upload image:", error);
+      Alert.alert("Error", "Something went wrong while uploading your photo.");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const handleAvatarSelect = (avatar: AvatarType) => {
-    setProfile((prev) => ({ ...prev, avatar }));
+    if (avatar !== "custom") {
+      setProfile((prev) => ({ ...prev, avatar, profileImageUrl: null }));
+    }
   };
 
   const selectedAvatar = avatarOptions.find((a) => a.key === profile.avatar) || avatarOptions[1];
@@ -114,9 +188,28 @@ export default function ProfileScreen() {
       ]}
     >
       <View style={[styles.profileHeader, { backgroundColor: theme.backgroundDefault }, Shadows.small]}>
-        <View style={[styles.avatarLarge, { backgroundColor: selectedAvatar.color + "20" }]}>
-          <Feather name={selectedAvatar.icon as any} size={48} color={selectedAvatar.color} />
-        </View>
+        <Pressable onPress={pickImage} style={styles.avatarContainer}>
+          {profile.avatar === "custom" && profile.profileImageUrl ? (
+            <Image
+              source={{ uri: profile.profileImageUrl }}
+              style={styles.avatarImage}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={[styles.avatarLarge, { backgroundColor: selectedAvatar.color + "20" }]}>
+              <Feather name={selectedAvatar.icon as any} size={48} color={selectedAvatar.color} />
+            </View>
+          )}
+          {isUploading ? (
+            <View style={styles.uploadingOverlay}>
+              <ActivityIndicator color="#FFFFFF" />
+            </View>
+          ) : (
+            <View style={[styles.cameraButton, { backgroundColor: theme.primary }]}>
+              <Feather name="camera" size={14} color="#FFFFFF" />
+            </View>
+          )}
+        </Pressable>
         <TextInput
           style={[styles.nameInput, { color: theme.text }]}
           placeholder="Your Name"
@@ -245,13 +338,44 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     marginBottom: Spacing.md,
   },
+  avatarContainer: {
+    position: "relative",
+    marginBottom: Spacing.md,
+  },
   avatarLarge: {
     width: 100,
     height: 100,
     borderRadius: 50,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: Spacing.md,
+  },
+  avatarImage: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+  },
+  cameraButton: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 3,
+    borderColor: "#FFFFFF",
+  },
+  uploadingOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 50,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   nameInput: {
     fontSize: 24,
