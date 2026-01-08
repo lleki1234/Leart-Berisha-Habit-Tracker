@@ -1,0 +1,180 @@
+================================================================================
+DAILY HABITS APP - DEVELOPMENT LOG
+================================================================================
+Project: Daily Habits Mobile App
+Platform: React Native + Expo
+Date: January 2026
+
+================================================================================
+PROJECT SUMMARY
+================================================================================
+
+This document summarizes the key features and development milestones for the
+Daily Habits mobile application.
+
+================================================================================
+CORE FEATURES IMPLEMENTED
+================================================================================
+
+1. HABIT MANAGEMENT
+   - Create, edit, and delete daily habits
+   - 7 habit categories with unique colors and icons:
+     * Health (green)
+     * Work (blue)
+     * Learning (purple)
+     * Fitness (orange)
+     * Mindfulness (teal)
+     * Social (pink)
+     * Other (gray)
+   - Notes field for additional habit details
+   - Location field with GPS detection
+
+2. STREAK TRACKING
+   - Automatic current streak calculation
+   - Best streak tracking and persistence
+   - Visual streak display on habit cards
+
+3. ANALYTICS DASHBOARD
+   - Completion rate statistics
+   - Weekly progress bar chart with animations
+   - Stats cards showing key metrics
+
+4. USER AUTHENTICATION
+   - Email/password signup and login
+   - Supabase Auth integration
+   - Secure session management
+
+5. CLOUD SYNC (SUPABASE)
+   - Real-time habit synchronization
+   - User profile storage
+   - Profile image upload to Supabase Storage
+
+6. PUSH NOTIFICATIONS
+   - Daily reminder notifications
+   - Customizable notification time via time picker
+   - Toggle to enable/disable notifications
+   - Works on physical devices via Expo Go
+
+7. LOCATION FEATURES
+   - GPS-based current location detection
+   - Reverse geocoding for address display
+   - Location stored with habits
+   - Map picker with fallback for Expo Go
+
+8. PROFILE MANAGEMENT
+   - Avatar selection
+   - Profile image upload
+   - Achievement display
+   - Notification settings
+
+9. GITHUB INTEGRATION
+   - Connected to GitHub repository
+   - Repository: https://github.com/lleki1234/daily-habits-app
+
+================================================================================
+TECHNICAL ARCHITECTURE
+================================================================================
+
+FRONTEND:
+- React Native with Expo SDK 54
+- React Navigation 7+ (Native Stack)
+- React Context for state management
+- React Native Reanimated for animations
+- AsyncStorage for local caching
+
+BACKEND:
+- Express.js with TypeScript
+- Supabase for database and auth
+- Drizzle ORM for type-safe queries
+
+DESIGN:
+- iOS 26 Liquid Glass UI inspiration
+- Light/dark mode support
+- Custom theme system with design tokens
+
+================================================================================
+SUPABASE DATABASE SCHEMA
+================================================================================
+
+Tables:
+1. users - Basic user accounts
+2. user_profiles - Extended profile data, avatar, settings
+3. habits - All habit data with completion history
+
+Storage Buckets:
+- profile-images - Public bucket for profile photos
+
+================================================================================
+DEVELOPMENT NOTES
+================================================================================
+
+EXPO GO LIMITATIONS:
+- react-native-maps requires development build (not Expo Go)
+- Push notifications work on physical devices only
+- Some features show fallback messages on web
+
+ENVIRONMENT VARIABLES REQUIRED:
+- EXPO_PUBLIC_SUPABASE_URL
+- EXPO_PUBLIC_SUPABASE_ANON_KEY
+
+SUPABASE SETUP SQL (for new projects):
+See README.md for complete SQL schema
+
+================================================================================
+KEY MILESTONES
+================================================================================
+
+Phase 1: Core Habit Tracking
+- Basic habit CRUD operations
+- Local storage with AsyncStorage
+- Simple UI with themed components
+
+Phase 2: Enhanced Features
+- Streak tracking algorithm
+- Category system with colors
+- Analytics dashboard with charts
+
+Phase 3: Cloud Integration
+- Supabase authentication
+- Cloud sync for habits
+- Profile image storage
+
+Phase 4: Advanced Features
+- Push notifications with time picker
+- GPS location detection
+- Map picker component
+- GitHub repository connection
+
+================================================================================
+CURRENT STATUS
+================================================================================
+
+The app is fully functional with all planned features implemented. Users can:
+- Create and manage daily habits with categories
+- Track completion streaks automatically
+- View analytics and weekly progress
+- Sign up/login with email
+- Sync data to the cloud
+- Receive daily reminder notifications
+- Add location data to habits via GPS
+
+================================================================================
+NOTES FOR FUTURE DEVELOPMENT
+================================================================================
+
+Potential enhancements:
+- Weekly/monthly habit schedules
+- Habit templates library
+- Social features (share habits)
+- Widget support
+- Apple Watch companion app
+- Export data to CSV/PDF
+
+To add interactive map picker:
+- Create Expo development build
+- Configure Google Maps API keys
+- Re-enable react-native-maps in MapPicker.tsx
+
+================================================================================
+END OF LOG
+================================================================================
