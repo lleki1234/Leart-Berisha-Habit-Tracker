@@ -42,6 +42,7 @@ export default function AddHabitScreen() {
   const [habitName, setHabitName] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<HabitCategory>("other");
   const [notes, setNotes] = useState("");
+  const [location, setLocation] = useState("");
 
   const canAdd = habitName.trim().length > 0;
 
@@ -69,7 +70,7 @@ export default function AddHabitScreen() {
 
   const handleAdd = () => {
     if (canAdd) {
-      addHabit(habitName, selectedCategory, notes);
+      addHabit(habitName, selectedCategory, notes, location);
       navigation.goBack();
     }
   };
@@ -148,6 +149,24 @@ export default function AddHabitScreen() {
             );
           })}
         </ScrollView>
+
+        <ThemedText style={[styles.label, { marginTop: Spacing.lg }]}>
+          Location (optional)
+        </ThemedText>
+        <TextInput
+          style={[
+            styles.input,
+            {
+              backgroundColor: theme.backgroundSecondary,
+              color: theme.text,
+            },
+          ]}
+          placeholder="Where will you do this habit?"
+          placeholderTextColor={theme.textMuted}
+          value={location}
+          onChangeText={setLocation}
+          returnKeyType="next"
+        />
 
         <ThemedText style={[styles.label, { marginTop: Spacing.lg }]}>
           Notes (optional)

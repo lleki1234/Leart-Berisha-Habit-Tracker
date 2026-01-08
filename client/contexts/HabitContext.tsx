@@ -45,6 +45,7 @@ export interface Habit {
   name: string;
   category: HabitCategory;
   notes: string;
+  location: string;
   createdAt: string;
   completionHistory: CompletionRecord[];
   currentStreak: number;
@@ -62,10 +63,10 @@ export interface HabitStats {
 
 interface HabitContextType {
   habits: Habit[];
-  addHabit: (name: string, category?: HabitCategory, notes?: string) => void;
+  addHabit: (name: string, category?: HabitCategory, notes?: string, location?: string) => void;
   toggleHabit: (id: string) => void;
   deleteHabit: (id: string) => void;
-  updateHabit: (id: string, updates: Partial<Pick<Habit, "name" | "category" | "notes">>) => void;
+  updateHabit: (id: string, updates: Partial<Pick<Habit, "name" | "category" | "notes" | "location">>) => void;
   getHabitById: (id: string) => Habit | undefined;
   isCompletedToday: (habit: Habit) => boolean;
   stats: HabitStats;
@@ -86,6 +87,7 @@ const habitToSupabaseRecord = (habit: Habit, userId: string): HabitRecord => ({
   name: habit.name,
   category: habit.category,
   notes: habit.notes,
+  location: habit.location,
   completion_history: habit.completionHistory,
   current_streak: habit.currentStreak,
   best_streak: habit.bestStreak,
@@ -97,6 +99,7 @@ const supabaseRecordToHabit = (record: HabitRecord): Habit => ({
   name: record.name,
   category: record.category as HabitCategory,
   notes: record.notes || "",
+  location: record.location || "",
   createdAt: record.created_at || getDateString(),
   completionHistory: record.completion_history || [],
   currentStreak: record.current_streak || 0,
@@ -119,6 +122,7 @@ const createDefaultHabits = (): Habit[] => {
       name: "Drink 8 glasses of water",
       category: "health",
       notes: "",
+      location: "",
       createdAt: today,
       completionHistory: [],
       currentStreak: 0,
@@ -129,6 +133,7 @@ const createDefaultHabits = (): Habit[] => {
       name: "Study for 30 minutes",
       category: "learning",
       notes: "",
+      location: "",
       createdAt: today,
       completionHistory: [],
       currentStreak: 0,
@@ -139,6 +144,7 @@ const createDefaultHabits = (): Habit[] => {
       name: "Exercise",
       category: "fitness",
       notes: "",
+      location: "",
       createdAt: today,
       completionHistory: [],
       currentStreak: 0,
@@ -255,6 +261,7 @@ export function HabitProvider({ children }: { children: ReactNode }) {
             ...h,
             category: h.category || "other",
             notes: h.notes || "",
+            location: h.location || "",
             createdAt: h.createdAt || getDateString(),
             completionHistory: h.completionHistory || [],
             currentStreak: h.currentStreak || 0,
@@ -270,6 +277,7 @@ export function HabitProvider({ children }: { children: ReactNode }) {
               name: h.name,
               category: "other" as HabitCategory,
               notes: "",
+              location: "",
               createdAt: getDateString(),
               completionHistory: h.completed
                 ? [{ date: getDateString(), completed: true }]
@@ -317,7 +325,7 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     return record?.completed || false;
   };
 
-  const addHabit = (name: string, category: HabitCategory = "other", notes: string = "") => {
+  const addHabit = (name: string, category: HabitCategory = "other", notes: string = "", location: string = "") => {
     const trimmedName = name.trim();
     if (!trimmedName) return;
 
@@ -326,6 +334,7 @@ export function HabitProvider({ children }: { children: ReactNode }) {
       name: trimmedName,
       category,
       notes,
+      location,
       createdAt: getDateString(),
       completionHistory: [],
       currentStreak: 0,

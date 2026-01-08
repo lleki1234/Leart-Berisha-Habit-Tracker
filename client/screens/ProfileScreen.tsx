@@ -9,6 +9,8 @@ import { Feather } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { decode } from "base64-arraybuffer";
+import * as Notifications from "expo-notifications";
+import DateTimePicker from "@react-native-community/datetimepicker";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
@@ -30,6 +32,8 @@ interface Profile {
   avatar: AvatarType;
   notificationsEnabled: boolean;
   profileImageUrl: string | null;
+  reminderHour: number;
+  reminderMinute: number;
 }
 
 const defaultProfile: Profile = {
@@ -37,7 +41,19 @@ const defaultProfile: Profile = {
   avatar: "plant",
   notificationsEnabled: false,
   profileImageUrl: null,
+  reminderHour: 9,
+  reminderMinute: 0,
 };
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
 
 const avatarOptions: { key: AvatarType; icon: string; color: string }[] = [
   { key: "mountain", icon: "triangle", color: "#4A90E2" },
@@ -57,6 +73,8 @@ export default function ProfileScreen() {
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
+  const [notificationId, setNotificationId] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -85,11 +103,15 @@ export default function ProfileScreen() {
       const supabaseProfile = await getUserProfile(userId);
       
       if (supabaseProfile) {
+        const storedLocal = await AsyncStorage.getItem(PROFILE_KEY);
+        const localParsed = storedLocal ? JSON.parse(storedLocal) : {};
         const converted: Profile = {
           displayName: supabaseProfile.display_name || "",
           avatar: (supabaseProfile.avatar_type as AvatarType) || "plant",
           notificationsEnabled: supabaseProfile.notifications_enabled || false,
           profileImageUrl: supabaseProfile.profile_image_url,
+          reminderHour: localParsed.reminderHour ?? 9,
+          reminderMinute: localParsed.reminderMinute ?? 0,
         };
         setProfile(converted);
         await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(converted));
@@ -126,6 +148,107 @@ export default function ProfileScreen() {
     } catch (error) {
       console.error("Failed to save profile:", error);
     }
+  };
+
+  const requestNotificationPermission = async (): Promise<boolean> => {
+    if (Platform.OS === "web") {
+      return false;
+    }
+    
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+    
+    if (existingStatus !== "granted") {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+    
+    return finalStatus === "granted";
+  };
+
+  const scheduleDailyReminder = async (hour: number, minute: number): Promise<boolean> => {
+    const hasPermission = await requestNotificationPermission();
+    if (!hasPermission) {
+      Alert.alert(
+        "Permission Required",
+        "Please enable notifications in your device settings to receive daily reminders."
+      );
+      return false;
+    }
+
+    try {
+      if (notificationId) {
+        await Notifications.cancelScheduledNotificationAsync(notificationId);
+      }
+
+      const id = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: "Daily Habits Reminder",
+          body: "Time to log your habits for today!",
+          sound: true,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DAILY,
+          hour,
+          minute,
+        },
+      });
+
+      setNotificationId(id);
+      return true;
+    } catch (error) {
+      console.error("Failed to schedule notification:", error);
+      return false;
+    }
+  };
+
+  const cancelDailyReminder = async () => {
+    if (notificationId) {
+      await Notifications.cancelScheduledNotificationAsync(notificationId);
+      setNotificationId(null);
+    }
+    await Notifications.cancelAllScheduledNotificationsAsync();
+  };
+
+  const handleNotificationToggle = async (enabled: boolean) => {
+    if (enabled) {
+      if (Platform.OS === "web") {
+        Alert.alert(
+          "Not Available",
+          "Push notifications only work on mobile devices. Please use Expo Go on your phone."
+        );
+        return;
+      }
+      
+      const success = await scheduleDailyReminder(profile.reminderHour, profile.reminderMinute);
+      if (success) {
+        setProfile((prev) => ({ ...prev, notificationsEnabled: true }));
+      }
+    } else {
+      await cancelDailyReminder();
+      setProfile((prev) => ({ ...prev, notificationsEnabled: false }));
+    }
+  };
+
+  const handleTimeChange = async (event: any, selectedTime?: Date) => {
+    setShowTimePicker(Platform.OS === "ios");
+    
+    if (selectedTime) {
+      const hour = selectedTime.getHours();
+      const minute = selectedTime.getMinutes();
+      setProfile((prev) => ({ ...prev, reminderHour: hour, reminderMinute: minute }));
+      
+      if (profile.notificationsEnabled) {
+        await scheduleDailyReminder(hour, minute);
+      }
+    }
+  };
+
+  const formatTime = (hour: number, minute: number): string => {
+    const period = hour >= 12 ? "PM" : "AM";
+    const displayHour = hour % 12 || 12;
+    const displayMinute = minute.toString().padStart(2, "0");
+    return `${displayHour}:${displayMinute} ${period}`;
   };
 
   const pickImage = async () => {
@@ -316,7 +439,7 @@ export default function ProfileScreen() {
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.backgroundDefault }, Shadows.small]}>
-        <ThemedText style={styles.sectionTitle}>Settings</ThemedText>
+        <ThemedText style={styles.sectionTitle}>Daily Reminder</ThemedText>
 
         <View style={styles.settingRow}>
           <View style={styles.settingInfo}>
@@ -324,21 +447,68 @@ export default function ProfileScreen() {
               <Feather name="bell" size={18} color={theme.primary} />
             </View>
             <View>
-              <ThemedText style={styles.settingLabel}>Daily Reminders</ThemedText>
+              <ThemedText style={styles.settingLabel}>Enable Reminders</ThemedText>
               <ThemedText style={[styles.settingDescription, { color: theme.textSecondary }]}>
-                Get notified to complete habits
+                Get notified to log your habits
               </ThemedText>
             </View>
           </View>
           <Switch
             value={profile.notificationsEnabled}
-            onValueChange={(value) =>
-              setProfile((prev) => ({ ...prev, notificationsEnabled: value }))
-            }
+            onValueChange={handleNotificationToggle}
             trackColor={{ false: theme.border, true: theme.success }}
             thumbColor="#FFFFFF"
           />
         </View>
+
+        {profile.notificationsEnabled ? (
+          <View style={[styles.settingRow, { marginTop: Spacing.md }]}>
+            <View style={styles.settingInfo}>
+              <View style={[styles.settingIcon, { backgroundColor: theme.warningLight }]}>
+                <Feather name="clock" size={18} color={theme.warning} />
+              </View>
+              <View>
+                <ThemedText style={styles.settingLabel}>Reminder Time</ThemedText>
+                <ThemedText style={[styles.settingDescription, { color: theme.textSecondary }]}>
+                  When to remind you daily
+                </ThemedText>
+              </View>
+            </View>
+            <Pressable
+              onPress={() => setShowTimePicker(true)}
+              style={({ pressed }) => [
+                styles.timeButton,
+                { backgroundColor: theme.backgroundSecondary, opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <ThemedText style={styles.timeButtonText}>
+                {formatTime(profile.reminderHour, profile.reminderMinute)}
+              </ThemedText>
+              <Feather name="chevron-right" size={16} color={theme.textSecondary} />
+            </Pressable>
+          </View>
+        ) : null}
+
+        {showTimePicker ? (
+          <DateTimePicker
+            value={(() => {
+              const date = new Date();
+              date.setHours(profile.reminderHour);
+              date.setMinutes(profile.reminderMinute);
+              return date;
+            })()}
+            mode="time"
+            is24Hour={false}
+            display="default"
+            onChange={handleTimeChange}
+          />
+        ) : null}
+
+        {Platform.OS === "web" && profile.notificationsEnabled ? (
+          <ThemedText style={[styles.webNotice, { color: theme.textMuted }]}>
+            Notifications only work on mobile devices. Test with Expo Go on your phone.
+          </ThemedText>
+        ) : null}
       </View>
 
       <Pressable
@@ -538,6 +708,24 @@ const styles = StyleSheet.create({
   logoutText: {
     fontSize: 16,
     fontWeight: "600",
+  },
+  timeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    gap: Spacing.xs,
+  },
+  timeButtonText: {
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  webNotice: {
+    fontSize: 12,
+    marginTop: Spacing.md,
+    textAlign: "center",
+    fontStyle: "italic",
   },
   emailText: {
     fontSize: 12,

@@ -30,6 +30,7 @@ export interface HabitRecord {
   name: string;
   category: string;
   notes: string;
+  location: string;
   completion_history: any;
   current_streak: number;
   best_streak: number;
