@@ -40,12 +40,19 @@ export interface CompletionRecord {
   completed: boolean;
 }
 
+export interface HabitLocation {
+  address: string;
+  latitude?: number;
+  longitude?: number;
+}
+
 export interface Habit {
   id: string;
   name: string;
   category: HabitCategory;
   notes: string;
   location: string;
+  locationData?: HabitLocation;
   createdAt: string;
   completionHistory: CompletionRecord[];
   currentStreak: number;
@@ -63,10 +70,10 @@ export interface HabitStats {
 
 interface HabitContextType {
   habits: Habit[];
-  addHabit: (name: string, category?: HabitCategory, notes?: string, location?: string) => void;
+  addHabit: (name: string, category?: HabitCategory, notes?: string, location?: string, locationData?: HabitLocation) => void;
   toggleHabit: (id: string) => void;
   deleteHabit: (id: string) => void;
-  updateHabit: (id: string, updates: Partial<Pick<Habit, "name" | "category" | "notes" | "location">>) => void;
+  updateHabit: (id: string, updates: Partial<Pick<Habit, "name" | "category" | "notes" | "location" | "locationData">>) => void;
   getHabitById: (id: string) => Habit | undefined;
   isCompletedToday: (habit: Habit) => boolean;
   stats: HabitStats;
@@ -88,6 +95,7 @@ const habitToSupabaseRecord = (habit: Habit, userId: string): HabitRecord => ({
   category: habit.category,
   notes: habit.notes,
   location: habit.location,
+  location_data: habit.locationData,
   completion_history: habit.completionHistory,
   current_streak: habit.currentStreak,
   best_streak: habit.bestStreak,
@@ -100,6 +108,7 @@ const supabaseRecordToHabit = (record: HabitRecord): Habit => ({
   category: record.category as HabitCategory,
   notes: record.notes || "",
   location: record.location || "",
+  locationData: record.location_data,
   createdAt: record.created_at || getDateString(),
   completionHistory: record.completion_history || [],
   currentStreak: record.current_streak || 0,
@@ -325,7 +334,7 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     return record?.completed || false;
   };
 
-  const addHabit = (name: string, category: HabitCategory = "other", notes: string = "", location: string = "") => {
+  const addHabit = (name: string, category: HabitCategory = "other", notes: string = "", location: string = "", locationData?: HabitLocation) => {
     const trimmedName = name.trim();
     if (!trimmedName) return;
 
@@ -335,6 +344,7 @@ export function HabitProvider({ children }: { children: ReactNode }) {
       category,
       notes,
       location,
+      locationData,
       createdAt: getDateString(),
       completionHistory: [],
       currentStreak: 0,
@@ -378,7 +388,7 @@ export function HabitProvider({ children }: { children: ReactNode }) {
     await deleteHabitFromSupabase(id);
   };
 
-  const updateHabit = (id: string, updates: Partial<Pick<Habit, "name" | "category" | "notes">>) => {
+  const updateHabit = (id: string, updates: Partial<Pick<Habit, "name" | "category" | "notes" | "location" | "locationData">>) => {
     setHabits((prev) =>
       prev.map((habit) => (habit.id === id ? { ...habit, ...updates } : habit))
     );

@@ -23,6 +23,12 @@ export interface UserProfile {
   updated_at?: string;
 }
 
+export interface HabitLocationRecord {
+  address: string;
+  latitude?: number;
+  longitude?: number;
+}
+
 export interface HabitRecord {
   id?: string;
   user_id: string;
@@ -31,6 +37,7 @@ export interface HabitRecord {
   category: string;
   notes: string;
   location: string;
+  location_data?: HabitLocationRecord;
   completion_history: any;
   current_streak: number;
   best_streak: number;

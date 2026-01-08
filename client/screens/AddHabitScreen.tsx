@@ -1,14 +1,16 @@
 import React, { useState, useLayoutEffect } from "react";
-import { View, StyleSheet, TextInput, Pressable, ScrollView } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, ScrollView, Platform, ActivityIndicator, Alert, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { HeaderButton } from "@react-navigation/elements";
 import { Feather } from "@expo/vector-icons";
+import * as Location from "expo-location";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
-import { useHabits, HabitCategory, CATEGORY_COLORS, CATEGORY_ICONS, CATEGORY_LABELS } from "@/contexts/HabitContext";
+import { MapPicker } from "@/components/MapPicker";
+import { useHabits, HabitCategory, HabitLocation, CATEGORY_COLORS, CATEGORY_ICONS, CATEGORY_LABELS } from "@/contexts/HabitContext";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -43,6 +45,9 @@ export default function AddHabitScreen() {
   const [selectedCategory, setSelectedCategory] = useState<HabitCategory>("other");
   const [notes, setNotes] = useState("");
   const [location, setLocation] = useState("");
+  const [locationData, setLocationData] = useState<HabitLocation | undefined>();
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
+  const [showMapPicker, setShowMapPicker] = useState(false);
 
   const canAdd = habitName.trim().length > 0;
 
@@ -70,9 +75,75 @@ export default function AddHabitScreen() {
 
   const handleAdd = () => {
     if (canAdd) {
-      addHabit(habitName, selectedCategory, notes, location);
+      addHabit(habitName, selectedCategory, notes, location, locationData);
       navigation.goBack();
     }
+  };
+
+  const handleGetCurrentLocation = async () => {
+    if (Platform.OS === "web") {
+      Alert.alert("Not Available", "Location features require Expo Go on a mobile device.");
+      return;
+    }
+
+    setIsGettingLocation(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission Denied", "Location permission is needed to use this feature.");
+        setIsGettingLocation(false);
+        return;
+      }
+
+      const currentLocation = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      const results = await Location.reverseGeocodeAsync({
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+      });
+
+      let address = `${currentLocation.coords.latitude.toFixed(4)}, ${currentLocation.coords.longitude.toFixed(4)}`;
+      if (results.length > 0) {
+        const place = results[0];
+        const parts = [place.name, place.street, place.city, place.region].filter(Boolean);
+        if (parts.length > 0) {
+          address = parts.join(", ");
+        }
+      }
+
+      setLocation(address);
+      setLocationData({
+        address,
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+      });
+    } catch (error) {
+      console.error("Error getting location:", error);
+      Alert.alert("Error", "Could not get your current location.");
+    } finally {
+      setIsGettingLocation(false);
+    }
+  };
+
+  const handleOpenMapPicker = () => {
+    if (Platform.OS === "web") {
+      Alert.alert("Not Available", "Map picker requires Expo Go on a mobile device.");
+      return;
+    }
+    setShowMapPicker(true);
+  };
+
+  const handleSelectLocation = (selected: HabitLocation) => {
+    setLocation(selected.address);
+    setLocationData(selected);
+    setShowMapPicker(false);
+  };
+
+  const handleClearLocation = () => {
+    setLocation("");
+    setLocationData(undefined);
   };
 
   const handleSuggestionPress = (suggestion: { name: string; category: HabitCategory }) => {
@@ -153,20 +224,47 @@ export default function AddHabitScreen() {
         <ThemedText style={[styles.label, { marginTop: Spacing.lg }]}>
           Location (optional)
         </ThemedText>
-        <TextInput
-          style={[
-            styles.input,
-            {
-              backgroundColor: theme.backgroundSecondary,
-              color: theme.text,
-            },
-          ]}
-          placeholder="Where will you do this habit?"
-          placeholderTextColor={theme.textMuted}
-          value={location}
-          onChangeText={setLocation}
-          returnKeyType="next"
-        />
+        
+        {location ? (
+          <View style={[styles.selectedLocation, { backgroundColor: theme.backgroundSecondary }]}>
+            <View style={styles.selectedLocationContent}>
+              <Feather name="map-pin" size={18} color={theme.primary} />
+              <ThemedText style={[styles.selectedLocationText, { color: theme.text }]} numberOfLines={2}>
+                {location}
+              </ThemedText>
+            </View>
+            <Pressable onPress={handleClearLocation} hitSlop={8}>
+              <Feather name="x" size={20} color={theme.textMuted} />
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.locationButtons}>
+            <Pressable
+              style={[styles.locationButton, { backgroundColor: theme.backgroundSecondary }]}
+              onPress={handleGetCurrentLocation}
+              disabled={isGettingLocation}
+            >
+              {isGettingLocation ? (
+                <ActivityIndicator size="small" color={theme.primary} />
+              ) : (
+                <Feather name="navigation" size={18} color={theme.primary} />
+              )}
+              <ThemedText style={[styles.locationButtonText, { color: theme.text }]}>
+                {isGettingLocation ? "Getting location..." : "Current Location"}
+              </ThemedText>
+            </Pressable>
+            
+            <Pressable
+              style={[styles.locationButton, { backgroundColor: theme.backgroundSecondary }]}
+              onPress={handleOpenMapPicker}
+            >
+              <Feather name="map" size={18} color={theme.primary} />
+              <ThemedText style={[styles.locationButtonText, { color: theme.text }]}>
+                Pick from Map
+              </ThemedText>
+            </Pressable>
+          </View>
+        )}
 
         <ThemedText style={[styles.label, { marginTop: Spacing.lg }]}>
           Notes (optional)
@@ -220,6 +318,15 @@ export default function AddHabitScreen() {
           ))}
         </View>
       </View>
+
+      <Modal visible={showMapPicker} animationType="slide" presentationStyle="fullScreen">
+        <MapPicker
+          visible={showMapPicker}
+          onClose={() => setShowMapPicker(false)}
+          onSelectLocation={handleSelectLocation}
+          initialLocation={locationData}
+        />
+      </Modal>
     </KeyboardAwareScrollViewCompat>
   );
 }
@@ -296,6 +403,41 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   suggestionText: {
+    flex: 1,
+    fontSize: 15,
+  },
+  locationButtons: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  locationButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    gap: Spacing.sm,
+  },
+  locationButtonText: {
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  selectedLocation: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+  },
+  selectedLocationContent: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  selectedLocationText: {
     flex: 1,
     fontSize: 15,
   },
