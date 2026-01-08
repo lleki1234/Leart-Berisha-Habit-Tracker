@@ -90,6 +90,17 @@ export async function saveHabits(userId: string, habits: HabitRecord[]): Promise
     .upsert(habitsWithUser, { onConflict: 'habit_id' });
   
   if (error) {
+    if (error.code === 'PGRST204' && error.message.includes('location_data')) {
+      const habitsWithoutLocationData = habitsWithUser.map(({ location_data, ...rest }) => rest);
+      const { error: retryError } = await supabase
+        .from('habits')
+        .upsert(habitsWithoutLocationData, { onConflict: 'habit_id' });
+      if (retryError) {
+        console.error('Error saving habits (retry):', retryError);
+        return false;
+      }
+      return true;
+    }
     console.error('Error saving habits:', error);
     return false;
   }
